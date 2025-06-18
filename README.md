@@ -8,6 +8,10 @@
 ## Installation
 
 ```bash
+pip install fishclient
+
+or 
+
 pip install git+https://github.com/pluhian/fishclient.git
 ```
 
