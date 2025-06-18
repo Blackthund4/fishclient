@@ -92,6 +92,30 @@ class FishClient:
         self.websocket = None
         self.socket_thread = None
 
+    def send_event(self, event_name, data, options=None):
+        if not self.is_connected:
+            raise Exception("WebSocket is not connected.")
+        
+        data = {
+            "type": 2,
+            "data": [event_name, data],
+            "nsp": "/",
+        }
+
+        if options is not None:
+            data.update(options)
+            
+        packed_data = msgpack.packb(
+            data,
+            use_bin_type=True,
+        )
+
+        try:
+            self.websocket.send(packed_data)
+            logger.debug(f"Sent event {event_name} with data: {data}")
+        except Exception as e:
+            logger.error(f"Error sending event {event_name}: {e}", exc_info=e)
+
     def listen(self):
         if self.websocket is None:
             raise Exception("WebSocket is not connected.")
