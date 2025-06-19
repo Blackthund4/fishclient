@@ -129,7 +129,14 @@ class FishClient:
 
             except Exception as e:
                 logger.error(f"Error receiving message: {e}", exc_info=e)
+                logger.info("Reconnecting to fishtank...")
+                self.connect()
                 break
+
+            
+
+      
+    
 
     def handle_event(self, unpacked):
         data = unpacked.get("data")
@@ -149,10 +156,36 @@ class FishClient:
 
     def handle_message(self, message):
         first_byte = message[0:1]
-        if first_byte == "0":
-            self.handle_connect(message)
+        
+        if first_byte == "2": # ping packet
+            self.websocket.send("3")
+            logger.debug("Sent pong response to ping packet")
 
         if first_byte == b'\x83':
             self.handle_packed(message)
 
-      
+    def get_orders(self, stock_name):
+        response = self.session.get(
+            f"https://api.fishtank.live/v1/stocks/{stock_name}/orders"
+        )
+
+        if response.status_code != 200:
+            raise Exception(f"Failed to retrieve orders for {stock_name}. Status code: {response.status_code}")
+
+        return response.json() 
+    
+    def get_stocks(self):
+        response = self.session.get("https://api.fishtank.live/v1/stocks")
+
+        if response.status_code != 200:
+            raise Exception(f"Failed to retrieve stocks. Status code: {response.status_code}")
+
+        return response.json()
+    
+    def get_stock(self, stock_name):
+        response = self.session.get(f"https://api.fishtank.live/v1/stocks/{stock_name}")
+
+        if response.status_code != 200:
+            raise Exception(f"Failed to retrieve stock {stock_name}. Status code: {response.status_code}")
+
+        return response.json()
