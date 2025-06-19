@@ -78,6 +78,8 @@ class FishClient:
         self.is_connected = True
         self.socket_thread = threading.Thread(target=self.listen)
         self.socket_thread.start()
+
+        logger.info("Connected to FishTank WebSocket.")
         
 
     def disconnect(self):
@@ -189,3 +191,20 @@ class FishClient:
             raise Exception(f"Failed to retrieve stock {stock_name}. Status code: {response.status_code}")
 
         return response.json()
+    
+
+    def get_stream(self, camera_name, mbps=2):
+        #https://streams-eu.fishtank.live/hls/live+camera-13-4/index.m3u8?jwt=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiJkZjRjMmYzOC1jZWRhLTQ5NjItYmNiYS00NDc3YTdhZjkxYjgiLCJsaXZlU3RyZWFtSWQiOiJjYW1lcmEtMTMtNCIsImlhdCI6MTc1MDM0Mzc3OSwiZXhwIjoxNzUwNDMwMTc5fQ.6Ou-gXQxTtcprqTnDXh8ei8naIm9lYAoBUpJxgqeor4&video=2mbps
+        response = self.session.get(
+            f"https://streams-eu.fishtank.live/hls/live+{camera_name}/index.m3u8",
+            params={
+                "jwt": self.access_token,
+                "video": f"{mbps}mbps"
+            }
+        )
+
+        if response.status_code != 200:
+            raise Exception(f"Failed to retrieve stream for {camera_name}. Status code: {response.status_code}")
+        
+        return response.text
+    
