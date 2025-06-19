@@ -208,3 +208,11 @@ class FishClient:
         
         return response.text
     
+
+    def get_streams(self):
+        response = self.session.get("https://api.fishtank.live/v1/live-streams")
+
+        if response.status_code != 200:
+            raise Exception(f"Failed to retrieve streams. Status code: {response.status_code}")
+
+        return response.json()
