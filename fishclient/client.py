@@ -29,8 +29,8 @@ class FishClient:
         if cookie:
             self.session.cookies.set("sb-wcsaaupukpdmqdjcgaoo-auth-token", cookie, domain="api.fishtank.live")
 
-        self.dispatcher.on("disconnect")(self.disconnect)
-        self.dispatcher.on("connect_error")(self.disconnect)
+        self.dispatcher.on("disconnect")(lambda data=None: self.disconnect())
+        self.dispatcher.on("connect_error")(lambda data=None: self.disconnect())
 
     
     def update_auth_token(self):
@@ -85,11 +85,14 @@ class FishClient:
     def disconnect(self):
         self.is_connected = False
 
-        if self.socket_thread is not None:
-            self.socket_thread.join()
-
         if self.websocket is not None:
-            self.websocket.close()
+            try:
+                self.websocket.close()
+            except Exception:
+                pass
+
+        if self.socket_thread is not None:
+            self.socket_thread.join(timeout=5)
 
         self.websocket = None
         self.socket_thread = None
@@ -120,25 +123,22 @@ class FishClient:
 
     def listen(self):
         if self.websocket is None:
-            raise Exception("WebSocket is not connected.")
+            return
 
         while self.is_connected:
             try:
                 message = self.websocket.recv()
-                self.handle_message(
-                    message
-                )
-
+                self.handle_message(message)
             except Exception as e:
-                logger.error(f"Error receiving message: {e}", exc_info=e)
+                if not self.is_connected:
+                    break
+                logger.error(f"Error receiving message: {e}")
                 logger.info("Reconnecting to fishtank...")
-                self.connect()
+                try:
+                    self.connect()
+                except Exception as err:
+                    logger.error(f"Reconnect failed: {err}")
                 break
-
-            
-
-      
-    
 
     def handle_event(self, unpacked):
         data = unpacked.get("data")
@@ -157,14 +157,15 @@ class FishClient:
             self.handle_event(unpacked)
 
     def handle_message(self, message):
-        first_byte = message[0:1]
-        
-        if first_byte == "2": # ping packet
-            self.websocket.send("3")
-            logger.debug("Sent pong response to ping packet")
-
-        if first_byte == b'\x83':
-            self.handle_packed(message)
+        if isinstance(message, str):
+            if message.startswith("2"):
+                self.websocket.send("3")
+                logger.debug("Sent pong response to ping packet")
+        elif isinstance(message, bytes):
+            try:
+                self.handle_packed(message)
+            except Exception as e:
+                logger.debug(f"Failed to unpack binary message: {e}")
 
     def get_orders(self, stock_name):
         response = self.session.get(
@@ -194,7 +195,6 @@ class FishClient:
     
 
     def get_stream(self, camera_name, mbps=2):
-        #https://streams-eu.fishtank.live/hls/live+camera-13-4/index.m3u8?jwt=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiJkZjRjMmYzOC1jZWRhLTQ5NjItYmNiYS00NDc3YTdhZjkxYjgiLCJsaXZlU3RyZWFtSWQiOiJjYW1lcmEtMTMtNCIsImlhdCI6MTc1MDM0Mzc3OSwiZXhwIjoxNzUwNDMwMTc5fQ.6Ou-gXQxTtcprqTnDXh8ei8naIm9lYAoBUpJxgqeor4&video=2mbps
         response = self.session.get(
             f"https://streams-eu.fishtank.live/hls/live+{camera_name}/index.m3u8",
             params={
